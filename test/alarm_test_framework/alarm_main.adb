@@ -5,38 +5,44 @@ with Ada.Strings.Unbounded; use Ada.Strings.Unbounded;
 with Ada.Command_Line;
 with Alarm;use Alarm;
 with Starter;use Starter;
+
+
 procedure Alarm_Main is
   
    Input_Table: Kind2_Trace_Parser.Kind2_Table;
    Format_Table: Kind2_Trace_Parser.Kind2_Table;
 
-   
 
-
-
-  procedure Search_Directory(Inp_Path: String;Out_Dir: String) is
+  procedure Test_Traces_In_Directory(Inp_Path: String; Out_Dir: String) is
 
       
-      
-      
-      --Call this function to add output of State Machine as String to end of Row
-      procedure Add_Output(Row: in out Kind2_Trace_Parser.Cell_Vectors.Vector; Value: String) is 
+      --Call this function to add an output of the State Machine as String
+      --to the end of the Row
+      procedure Add_Output(Row: in out Kind2_Trace_Parser.Cell_Vectors.Vector;
+                           Value: String) is
 
       begin 
          Row.Append(To_Unbounded_String(Value));
       end Add_Output;
       
-      --Wrapper that calls actual state machine 
-      --takes vector and puts them into parameters to be used on actual 
-      --MODIFY TO REFLECT ACTUAL STATEMACHINE BEING USED
-      procedure State_Machine_Wrapper(other: in out Prev_Alarm_Button_State;Row: in out Kind2_Trace_Parser.Cell_Vectors.Vector) is
+      --Wrapper that calls the actual state machine.
+      --Takes a vector and puts them into parameters to be used when
+      --calling the actual state machine.
+      --
+      -- NOTE: one input to this transition function is an 'other' argument that
+      -- is used to provide *internal* memory for the transition function.  Note
+      -- that the transition function is still a pure function and this state is
+      -- stored externally to that transition function.
+      procedure State_Machine_Wrapper(other: in out Prev_Alarm_Button_State;
+                                      Row: in out Kind2_Trace_Parser.Cell_Vectors.Vector
+                                     ) is
    
          --Values to hold inputs from Row
          test_alarm_state: Alarm_State;
          test_starter_state: Starter_State;
          test_alarm_button: Boolean;
 
-         --Value to hold output of State Machine (change to fit state machine)
+         --Value to hold output of State Machine
          Out_Val: A_State;
 
       begin
@@ -55,15 +61,17 @@ procedure Alarm_Main is
             end if;
 
 
-            --Convert String Representation of inputs to Proper Ada type Equivalent (change to fit state machine)
-            --MODIFY TO RELECT ACTUAL STATE MACHINE BEING USED
-            Out_Val:=Alarm.Transition(other,test_alarm_state.state,test_starter_state,test_alarm_button);
+            -- Call the state machine transition function
+            Out_Val:=Alarm.Transition(other,
+                                      test_alarm_state.state,
+                                      test_starter_state,
+                                      test_alarm_button);
 
-            --Convert Value to String then Call Add_Output to have Value stored in the Row. 
-            --Enum-> Integer -> String -> to be added to end of the Row
+            --Convert output Value(s) to String then Call Add_Output to have it
+            --stored in the updated Row that will be written to the output file.
             Add_Output(Row, A_State'Enum_Rep(Out_Val)'Image);
-      end State_Machine_Wrapper;
 
+      end State_Machine_Wrapper;
 
 
       --Procedure to process CSV in Test Trace Directory
@@ -81,15 +89,13 @@ procedure Alarm_Main is
          --Format data structure for proper State Machine processing 
          Format_Table:= Kind2_Trace_Parser.Format_Table(Input_Table);
 
-         
-         
-
          for E of Format_Table loop
 
             --Put_Line ("Step: "& Count'Image& " " &E'Image);
          
             --Call state machine code on column data
-            --State Machine Wrapper will call add output on returned values from state machine
+            --State_Machine_Wrapper will call Add_Output on the returned values
+            --from the state machine.
             State_Machine_Wrapper (other,E);
 
             --DEBUG: Step Output
@@ -99,13 +105,9 @@ procedure Alarm_Main is
             Count:= Count + 1;
 
          end loop;
-         
            
-           Kind2_Trace_Parser.Table_to_File (Format_Table, Out_File_Name);
+         Kind2_Trace_Parser.Table_to_File (Format_Table, Out_File_Name);
          
-
-
-
       end Process_Search_Item;
 
 
@@ -124,18 +126,21 @@ procedure Alarm_Main is
              Filter => Filter,
              Process => Process_Search_Item'Access);    
 
-   end Search_Directory;
+   end Test_Traces_In_Directory;
 
 
    
 begin
 
-   
 
-   --Two  arguments input directory and output folder. 
-   --1 argument given: Output default to outputs dir
-   --0 arguments given: User Prompted for input dir, Output default to outputs dir
-   if(Ada.Command_Line.Argument_Count <1) then
+   --This is the main function called to run the test.  It will utilize any
+   --command-line arguments as described here and will prompt for input as
+   --needed.
+   --
+   --Two arguments: input directory and output directory.
+   --  1 argument given: Output defaults to outputs dir
+   --  0 arguments given: User Prompted for input dir, Output default to outputs dir
+   if(Ada.Command_Line.Argument_Count < 1) then
 
       if (Exists("outputs")) then
       
@@ -143,13 +148,13 @@ begin
       
       end if;
 
-      Create_Directory ("outputs");
+      Create_Directory("outputs");
    
       Put_Line ("Enter Input Trace Directory Name");
    
-      Search_Directory (Get_Line,Current_Directory &"/outputs");
+      Test_Traces_In_Directory(Get_Line, Current_Directory &"/outputs");
    
-   elsif (Ada.Command_Line.Argument_Count =1) then 
+   elsif (Ada.Command_Line.Argument_Count = 1) then
       
       if (Exists("outputs")) then
       
@@ -157,9 +162,10 @@ begin
       
       end if;
 
-      Create_Directory ("outputs");
+      Create_Directory("outputs");
    
-      Search_Directory(Ada.Command_Line.Argument(1),Current_Directory &"/outputs");
+      Test_Traces_In_Directory(Ada.Command_Line.Argument(1),
+                               Current_Directory &"/outputs");
 
    else  
       if (Exists(Ada.Command_Line.Argument(2))) then
@@ -168,8 +174,9 @@ begin
       
       end if;
    
-      Create_Directory (Ada.Command_Line.Argument(2));
-      Search_Directory(Ada.Command_Line.Argument(1), Ada.Command_Line.Argument(2));
+      Create_Directory(Ada.Command_Line.Argument(2));
+      Test_Traces_In_Directory(Ada.Command_Line.Argument(1),
+                               Ada.Command_Line.Argument(2));
    
    end if;
 
